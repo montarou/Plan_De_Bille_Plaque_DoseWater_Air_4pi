@@ -1,0 +1,21 @@
+\contentsline {section}{\numberline {1}\Large \color {blue} \textbf {Configuration de la simulation}\color {black}}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}\color {blue}\textbf {Vue d'Ensemble -- Coupe Longitudinale}\color {black}}{3}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}\color {blue}\textbf {Paramètres géométriques de la simulation}\color {black}}{4}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}\color {blue}\textbf {Détail de la Zone Source-Plaque}\color {black}}{4}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}\color {blue}\textbf {Couverture du Détecteur}\color {black}}{4}{subsection.1.4}%
+\contentsline {section}{\numberline {2}\Large \color {blue} \textbf {Normalisation Temporelle}\color {black}}{5}{section.2}%
+\contentsline {subsection}{\numberline {2.1}\color {blue}\textbf {Principe Fondamental}\color {black}}{5}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}\color {blue}\textbf {Calcul du Temps Simulé}\color {black}}{5}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}\color {blue}\textbf {Justification Physique}\color {black}}{5}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}\color {blue}\textbf {Calcul du Débit de Dose}\color {black}}{5}{subsection.2.4}%
+\contentsline {section}{\numberline {3}\Large \color {blue} \textbf {Résultats de la Simulation}\color {black}}{6}{section.3}%
+\contentsline {subsection}{\numberline {3.1}\color {blue}\textbf {Statistiques de Génération}\color {black}}{6}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}\color {blue}\textbf {Vérification Géométrique}\color {black}}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}\color {blue}\textbf {Débits de Dose}\color {black}}{6}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}\color {blue}Méthode 1 : Dépôt d'Énergie Monte Carlo\color {black}}{6}{subsubsection.3.3.1}%
+\contentsline {subsubsection}{\numberline {3.3.2}\color {blue}Méthode 1bis : Forçage d'Interaction (Track-Length Estimator)\color {black}}{6}{subsubsection.3.3.2}%
+\contentsline {subsubsection}{\numberline {3.3.3}\color {blue}Méthode 2 : Fluence $\times $ $\mu _{\text {en}}/\rho $\color {black}}{7}{subsubsection.3.3.3}%
+\contentsline {section}{\numberline {4}\Large \color {blue} \textbf {Validation Théorique}\color {black}}{7}{section.4}%
+\contentsline {subsection}{\numberline {4.1}\color {blue}\textbf {Calcul Analytique du Kerma}\color {black}}{7}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}\color {blue}\textbf {Analyse des Écarts}\color {black}}{7}{subsection.4.2}%
+\contentsline {section}{\numberline {5}\Large \color {blue} \textbf {Conclusion}\color {black}}{8}{section.5}%

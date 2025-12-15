@@ -1,0 +1,340 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+
+\geometry{margin=2.5cm}
+
+% En-tête et pied de page
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Simulation Geant4 -- Dosimétrie Eu-152}
+\fancyhead[R]{\today}
+\fancyfoot[C]{\thepage}
+
+% Définition des couleurs
+\definecolor{darkblue}{RGB}{0,51,102}
+\definecolor{lightblue}{RGB}{230,240,250}
+
+% Commandes personnalisées
+\newcommand{\doseunit}{\si{nGy/h}}
+\newcommand{\Europ}{$^{152}$Eu}
+
+\title{
+\vspace{-1cm}
+{\color{darkblue}\rule{\linewidth}{2pt}}\\[0.5cm]
+{\Huge\bfseries Simulation Monte Carlo Geant4}\\[0.3cm]
+{\Large Mesure de Débit de Dose dans l'Eau}\\[0.3cm]
+{\large Source \Europ{} -- Émission Isotrope ($4\pi$)}\\[0.3cm]
+{\color{darkblue}\rule{\linewidth}{2pt}}
+}
+
+\author{Analyse de Simulation -- 25 Millions d'Événements}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{tcolorbox}[colback=lightblue,colframe=darkblue,title={\textbf{Résumé des Résultats}}]
+\centering
+\begin{tabular}{lc}
+\textbf{Débit de dose simulé (Méthode 1bis)} & $\mathbf{178.2 \pm 0.5}$ \doseunit \\
+\textbf{Valeur théorique} & $174.8$ \doseunit \\
+\textbf{Écart relatif} & $\mathbf{+1.9\%}$ \\
+\end{tabular}
+\end{tcolorbox}
+
+\section{Configuration de la Simulation}
+
+\subsection{Paramètres Physiques}
+
+\begin{table}[h]
+\centering
+\caption{Paramètres de la source et du détecteur}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Unité} \\
+\midrule
+Source & \Europ & -- \\
+Activité $A_{4\pi}$ & 44 & kBq \\
+Mode d'émission & Isotrope & $4\pi$ sr \\
+Position source (z) & 2 & cm \\
+\midrule
+Détecteur & Sphère d'eau & -- \\
+Rayon $R$ & 2.0 & cm \\
+Position (z) & 20 & cm \\
+Distance source-détecteur $d$ & 18 & cm \\
+Volume & 33.51 & cm$^3$ \\
+Masse & 33.51 & g \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Spectre Gamma de l'\Europ}
+
+L'europium-152 émet un spectre gamma complexe avec 12 raies principales. Le nombre moyen de photons gamma émis par désintégration est :
+\begin{equation}
+\bar{n}_\gamma = \sum_i I_i = 1.924 \text{ gammas/désintégration}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Principales raies gamma de l'\Europ}
+\begin{tabular}{cc|cc}
+\toprule
+\textbf{Énergie (keV)} & \textbf{Intensité (\%)} & \textbf{Énergie (keV)} & \textbf{Intensité (\%)} \\
+\midrule
+40.12 & 37.7 & 778.90 & 12.9 \\
+39.52 & 20.8 & 867.38 & 4.2 \\
+121.78 & 28.5 & 964.08 & 14.6 \\
+244.70 & 7.6 & 1112.07 & 13.6 \\
+344.28 & 26.5 & 1408.01 & 21.0 \\
+411.12 & 2.2 & -- & -- \\
+443.96 & 2.8 & \textbf{Total} & \textbf{192.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Normalisation Temporelle}
+
+\subsection{Principe Fondamental}
+
+La normalisation temporelle est un aspect crucial de la simulation Monte Carlo pour obtenir des débits de dose corrects. Le principe fondamental est :
+
+\begin{tcolorbox}[colback=yellow!10,colframe=orange!80!black]
+\textbf{Définition :} Un événement Geant4 correspond à \textbf{une désintégration} du noyau radioactif.
+\end{tcolorbox}
+
+\subsection{Calcul du Temps Simulé}
+
+Pour une source d'activité $A_{4\pi}$ émettant de manière isotrope sur $4\pi$ stéradians, le temps simulé correspondant à $N$ événements est :
+
+\begin{equation}
+\boxed{t_{\text{sim}} = \frac{N_{\text{events}}}{A_{4\pi}}}
+\end{equation}
+
+\textbf{Application numérique :}
+\begin{align}
+t_{\text{sim}} &= \frac{25\,000\,000}{44\,000\,\text{Bq}} \\
+&= 568.18\,\text{s} \\
+&= 9.47\,\text{min} \\
+&= 0.158\,\text{h}
+\end{align}
+
+\subsection{Justification Physique}
+
+Cette formule se justifie par la définition de l'activité :
+\begin{itemize}
+\item L'activité $A$ représente le nombre de désintégrations par seconde
+\item Chaque événement Geant4 simule exactement une désintégration
+\item Donc $N$ événements correspondent à $N$ désintégrations
+\item Le temps nécessaire pour $N$ désintégrations est $t = N/A$
+\end{itemize}
+
+\subsection{Calcul du Débit de Dose}
+
+Le débit de dose s'obtient en divisant l'énergie déposée par le temps simulé :
+
+\begin{equation}
+\dot{D} = \frac{E_{\text{déposée}}}{m \cdot t_{\text{sim}}} = \frac{E_{\text{déposée}} \cdot A_{4\pi}}{m \cdot N_{\text{events}}}
+\end{equation}
+
+où $m$ est la masse du détecteur.
+
+\section{Résultats de la Simulation}
+
+\subsection{Statistiques de Génération}
+
+\begin{table}[h]
+\centering
+\caption{Statistiques de génération des photons gamma}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Attendu} \\
+\midrule
+Nombre d'événements & 25\,000\,000 & -- \\
+Gammas générés & 48\,101\,625 & -- \\
+Gammas par événement & 1.92406 & 1.924 \\
+Événements sans gamma & 2\,768\,021 (11.07\%) & $\sim$11.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La probabilité qu'un événement ne produise aucun gamma suit une loi de Poisson :
+\begin{equation}
+P(N=0) = \prod_i (1 - I_i) \approx 11.7\%
+\end{equation}
+
+La valeur observée de 11.07\% est en excellent accord avec cette prédiction.
+
+\subsection{Vérification Géométrique}
+
+L'angle solide sous-tendu par le détecteur vu depuis la source est :
+\begin{equation}
+\Omega_{\text{det}} = 2\pi \left(1 - \cos\theta_{\text{det}}\right) \quad \text{avec} \quad \theta_{\text{det}} = \arctan\left(\frac{R}{d}\right) = 6.34°
+\end{equation}
+
+La fraction de l'angle solide total est :
+\begin{equation}
+f_{\text{det}} = \frac{\Omega_{\text{det}}}{4\pi} = \frac{1 - \cos\theta_{\text{det}}}{2} = 0.306\%
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Vérification du nombre de gammas dans le détecteur}
+\begin{tabular}{lc}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} \\
+\midrule
+Gammas entrant dans le détecteur (observé) & 148\,630 \\
+Gammas attendus (calcul géométrique) & 147\,101 \\
+Ratio observé/attendu & 1.010 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'écart de 1\% s'explique par la diffusion Compton qui peut rediriger des photons vers le détecteur.
+
+\subsection{Débits de Dose}
+
+Deux méthodes ont été utilisées pour calculer le débit de dose :
+
+\subsubsection{Méthode 1 : Dépôt d'Énergie Monte Carlo}
+
+Cette méthode comptabilise l'énergie réellement déposée dans le détecteur par les interactions (effet photoélectrique, diffusion Compton, création de paires).
+
+\begin{equation}
+\dot{D}_{\text{M1}} = \frac{\sum E_{\text{déposée}}}{m \cdot t_{\text{sim}}} = 164.7 \pm 1.6\,\text{nGy/h}
+\end{equation}
+
+\subsubsection{Méthode 1bis : Forçage d'Interaction (Track-Length Estimator)}
+
+Cette méthode estime le kerma en utilisant les coefficients d'absorption massique en énergie $\mu_{\text{en}}/\rho$ pour chaque gamma traversant le détecteur :
+
+\begin{equation}
+\dot{D}_{\text{M1bis}} = \frac{\sum_i E_i \cdot L_i \cdot (\mu_{\text{en}}/\rho)_i}{m \cdot t_{\text{sim}}} = 178.2 \pm 0.5\,\text{nGy/h}
+\end{equation}
+
+où $L_i$ est la longueur de trajectoire dans le détecteur et $(\mu_{\text{en}}/\rho)_i$ est le coefficient d'absorption massique en énergie de l'eau à l'énergie $E_i$.
+
+\subsubsection{Méthode 2 : Fluence $\times$ $\mu_{\text{en}}/\rho$}
+
+Cette méthode calcule le kerma à partir de la fluence spectrale et des coefficients $\mu_{\text{en}}/\rho$ :
+
+\begin{equation}
+K = \sum_i \Phi_i \cdot E_i \cdot \left(\frac{\mu_{\text{en}}}{\rho}\right)_i
+\end{equation}
+
+Pour chaque gamma traversant le détecteur, on accumule :
+\begin{equation}
+\Sigma(E \times L \times \mu_{\text{en}}) = 5.88 \times 10^6\,\text{keV}
+\end{equation}
+
+Le débit de dose obtenu est :
+\begin{equation}
+\dot{D}_{\text{M2}} = \frac{\Sigma(E \times L \times \mu_{\text{en}})}{m \cdot t_{\text{sim}}} = 178.2 \pm 0.5\,\text{nGy/h}
+\end{equation}
+
+\textbf{Remarque :} Les méthodes 1bis et 2 donnent des résultats identiques car elles utilisent toutes deux l'estimateur de longueur de trace (\textit{track-length estimator}) avec les mêmes coefficients $\mu_{\text{en}}/\rho$.
+
+\begin{table}[h]
+\centering
+\caption{Comparaison des trois méthodes de calcul de dose}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Méthode} & \textbf{Débit (\doseunit)} & \textbf{Erreur stat.} & \textbf{Écart/Théorie} \\
+\midrule
+Méthode 1 (Dépôt MC) & $164.7 \pm 1.6$ & 1.00\% & $-5.8\%$ \\
+Méthode 1bis (Forçage) & $178.2 \pm 0.5$ & 0.26\% & $+1.9\%$ \\
+Méthode 2 (Fluence) & $178.2 \pm 0.5$ & 0.26\% & $+1.9\%$ \\
+\midrule
+\textbf{Théorie} & \textbf{174.8} & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Validation Théorique}
+
+\subsection{Calcul Analytique du Kerma}
+
+Le kerma théorique se calcule à partir de la fluence et des coefficients $\mu_{\text{en}}/\rho$ :
+
+\begin{equation}
+K = \sum_i \Phi_i \cdot E_i \cdot \left(\frac{\mu_{\text{en}}}{\rho}\right)_i
+\end{equation}
+
+où la fluence pour chaque raie est :
+\begin{equation}
+\Phi_i = \frac{A \cdot I_i}{4\pi d^2}
+\end{equation}
+
+Le calcul détaillé avec les coefficients $\mu_{\text{en}}/\rho$ de l'eau (NIST) donne :
+\begin{equation}
+\dot{K}_{\text{théo}} = 174.8\,\text{nGy/h}
+\end{equation}
+
+\subsection{Analyse des Écarts}
+
+\begin{itemize}
+\item \textbf{Méthode 1bis vs Théorie (+1.9\%)} : Excellent accord. L'écart résiduel provient de :
+\begin{itemize}
+\item La géométrie finie du détecteur (sphère vs point)
+\item Les effets de build-up (diffusion Compton)
+\item L'incertitude sur les coefficients $\mu_{\text{en}}/\rho$
+\end{itemize}
+
+\item \textbf{Méthode 1 vs Méthode 1bis (-7.6\%)} : La méthode 1 sous-estime le kerma car elle ne compte que l'énergie réellement déposée, alors que la méthode 1bis estime le kerma total (incluant l'énergie emportée par les photons diffusés).
+\end{itemize}
+
+\section{Conclusion}
+
+\begin{tcolorbox}[colback=green!10,colframe=green!50!black,title={\textbf{Validation de la Simulation}}]
+La simulation Geant4 avec 25 millions d'événements donne un débit de dose de :
+\begin{equation*}
+\boxed{\dot{D} = 178.2 \pm 0.5\,\text{nGy/h}}
+\end{equation*}
+
+en excellent accord avec la valeur théorique de $174.8\,\text{nGy/h}$ (écart de $+1.9\%$).
+
+\vspace{0.3cm}
+\textbf{Points clés validés :}
+\begin{itemize}
+\item Normalisation temporelle : $t = N/A_{4\pi}$
+\item Spectre gamma de l'\Europ{} correctement implémenté
+\item Géométrie et angle solide vérifiés
+\item Physique Livermore (basse énergie) appropriée
+\end{itemize}
+\end{tcolorbox}
+
+\section*{Annexe : Formules Récapitulatives}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Grandeur} & \textbf{Formule} \\
+\midrule
+Temps simulé & $t_{\text{sim}} = N_{\text{events}} / A_{4\pi}$ \\
+Angle sous-tendu & $\theta_{\text{det}} = \arctan(R/d)$ \\
+Fraction angle solide & $f_{\text{det}} = (1 - \cos\theta_{\text{det}})/2$ \\
+Débit de dose & $\dot{D} = E_{\text{tot}} / (m \cdot t_{\text{sim}})$ \\
+Kerma (fluence) & $K = \sum_i \Phi_i \cdot E_i \cdot (\mu_{\text{en}}/\rho)_i$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

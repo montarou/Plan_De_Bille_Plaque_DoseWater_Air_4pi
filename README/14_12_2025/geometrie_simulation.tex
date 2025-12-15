@@ -1,0 +1,436 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+% Note: French babel not available, using English
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{patterns,arrows.meta,calc,decorations.pathreplacing,angles,quotes,shapes.geometric,3d}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% Couleurs personnalisées
+\definecolor{sourcecolor}{RGB}{255,100,0}
+\definecolor{conecolor}{RGB}{255,200,100}
+\definecolor{aircolor}{RGB}{200,220,255}
+\definecolor{watercolor}{RGB}{100,150,255}
+\definecolor{detectorcolor}{RGB}{150,255,150}
+
+\title{\textbf{Analyse Géométrique de la Simulation Geant4}\\[0.5em]
+\large Calcul de Dose dans l'Eau -- Source Eu-152}
+\author{Documentation Technique}
+\date{Décembre 2025}
+
+\begin{document}
+
+\maketitle
+
+\section{Configuration Géométrique}
+
+\subsection{Paramètres de la Simulation}
+
+La simulation modélise une source d'Europium-152 émettant des photons gamma dans un cône vers un détecteur sphérique d'eau. Une plaque d'air est placée entre la source et le détecteur.
+
+\begin{table}[H]
+\centering
+\caption{Paramètres géométriques de la simulation}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Symbole} & \textbf{Valeur} \\
+\midrule
+\multicolumn{3}{l}{\textit{Source Eu-152}} \\
+Position (centre) & $z_s$ & \SI{2.0}{cm} \\
+Activité & $A$ & \SI{44}{kBq} \\
+Demi-angle du cône & $\theta_c$ & \SI{60}{\degree} \\
+\midrule
+\multicolumn{3}{l}{\textit{Plaque d'air}} \\
+Dimensions (X $\times$ Y) & -- & \SI{10}{cm} $\times$ \SI{10}{cm} \\
+Épaisseur & $e$ & \SI{18}{mm} \\
+Position centre & $z_p$ & \SI{4.65}{cm} \\
+Face avant & $z_{p,av}$ & \SI{3.75}{cm} \\
+Face arrière & $z_{p,ar}$ & \SI{5.55}{cm} \\
+\midrule
+\multicolumn{3}{l}{\textit{Détecteur eau (sphère)}} \\
+Rayon & $R$ & \SI{2.0}{cm} \\
+Position centre & $z_d$ & \SI{25.55}{cm} \\
+Masse & $m$ & \SI{33.51}{g} \\
+\midrule
+\multicolumn{3}{l}{\textit{Distances}} \\
+Source $\to$ face avant plaque & -- & \SI{1.75}{cm} \\
+Face arrière plaque $\to$ détecteur & -- & \SI{20.0}{cm} \\
+Source $\to$ détecteur & $D$ & \SI{23.55}{cm} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Vue d'Ensemble -- Coupe Longitudinale}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.32, >=Stealth]
+    % Axe Z
+    \draw[->, thick] (-1,0) -- (30,0) node[right] {$z$ (cm)};
+    \draw[->, thick] (0,-8) -- (0,8) node[above] {$r$ (cm)};
+    
+    % Graduations
+    \foreach \x in {0,5,10,15,20,25} {
+        \draw (\x,0.2) -- (\x,-0.2) node[below] {\small \x};
+    }
+    
+    % Source (z = 2 cm)
+    \fill[sourcecolor] (2,0) circle (0.4);
+    \node[above=0.5cm] at (2,0) {\textbf{Source}};
+    \node[below=0.3cm] at (2,-0.5) {\small $z_s = 2$};
+    
+    % Cône d'émission (60°)
+    \fill[conecolor, opacity=0.3] (2,0) -- (25.55,23.55*0.866) -- (25.55,-23.55*0.866) -- cycle;
+    % Limites du cône (tronquées pour la figure)
+    \draw[orange, thick, dashed] (2,0) -- (28,26*0.577);
+    \draw[orange, thick, dashed] (2,0) -- (28,-26*0.577);
+    
+    % Angle du cône
+    \draw[orange, thick] (5,0) arc (0:60:3) node[midway, right, xshift=2mm] {\small $60°$};
+    \draw[orange, thick] (5,0) arc (0:-60:3);
+    
+    % Plaque d'air (z = 3.75 à 5.55 cm)
+    \fill[aircolor, opacity=0.6] (3.75,-5) rectangle (5.55,5);
+    \draw[blue, thick] (3.75,-5) rectangle (5.55,5);
+    \node at (4.65,6) {\textbf{Plaque air}};
+    \node at (4.65,-6) {\small $18$ mm};
+    
+    % Annotations plaque
+    \draw[<->, thick] (3.75,-5.5) -- (5.55,-5.5);
+    \draw[dotted] (3.75,0) -- (3.75,-5.8) node[below] {\tiny 3.75};
+    \draw[dotted] (5.55,0) -- (5.55,-5.8) node[below] {\tiny 5.55};
+    
+    % Détecteurs plan (upstream et downstream)
+    \fill[detectorcolor, opacity=0.5] (3.45,-4) rectangle (3.55,4);
+    \node[above, font=\tiny] at (3.5,4) {Up};
+    \fill[detectorcolor, opacity=0.5] (5.75,-4) rectangle (5.85,4);
+    \node[above, font=\tiny] at (5.8,4) {Down};
+    
+    % Détecteur eau (sphère à z = 25.55 cm, r = 2 cm)
+    \fill[watercolor, opacity=0.6] (25.55,0) circle (2);
+    \draw[blue!70!black, thick] (25.55,0) circle (2);
+    \node at (25.55,3.5) {\textbf{Détecteur eau}};
+    \node at (25.55,-3.5) {\small $R = 2$ cm};
+    
+    % Centre du détecteur
+    \fill[black] (25.55,0) circle (0.15);
+    \draw[dotted] (25.55,0) -- (25.55,-7) node[below] {\small $z_d = 25.55$};
+    
+    % Distance source-détecteur
+    \draw[<->, thick, red] (2,-7) -- (25.55,-7);
+    \node[below, red] at (13.77,-7) {$D = 23.55$ cm};
+    
+    % Légende
+    \node[anchor=west] at (18,7) {\small\colorbox{conecolor!30}{Cône d'émission $60°$}};
+    \node[anchor=west] at (18,5.5) {\small\colorbox{aircolor!60}{Plaque d'air}};
+    \node[anchor=west] at (18,4) {\small\colorbox{watercolor!60}{Détecteur eau}};
+    
+\end{tikzpicture}
+\caption{Vue en coupe longitudinale (plan $z$-$r$) de la géométrie de simulation.}
+\label{fig:coupe_longitudinale}
+\end{figure}
+
+\subsection{Détail de la Zone Source-Plaque}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.2, >=Stealth]
+    % Axe
+    \draw[->, thick] (-0.5,0) -- (7,0) node[right] {$z$ (cm)};
+    \draw[->, thick] (0,-3) -- (0,3) node[above] {$r$ (cm)};
+    
+    % Graduations
+    \foreach \x in {1,2,3,4,5,6} {
+        \draw (\x,0.1) -- (\x,-0.1) node[below, font=\small] {\x};
+    }
+    
+    % Source
+    \fill[sourcecolor] (2,0) circle (0.15);
+    \node[above] at (2,0.3) {\small Source};
+    
+    % Cône 60° (limité)
+    \fill[conecolor, opacity=0.25] (2,0) -- (6,4*0.577) -- (6,-4*0.577) -- cycle;
+    \draw[orange, thick] (2,0) -- (6.5,4.5*0.577);
+    \draw[orange, thick] (2,0) -- (6.5,-4.5*0.577);
+    
+    % Arc angle
+    \draw[orange] (2.8,0) arc (0:60:0.8);
+    \node[orange] at (3.2,0.5) {\small $60°$};
+    
+    % Plaque d'air
+    \fill[aircolor, opacity=0.7] (3.75,-2.5) rectangle (5.55,2.5);
+    \draw[blue, thick] (3.75,-2.5) rectangle (5.55,2.5);
+    
+    % Dimensions plaque
+    \draw[<->, thick] (3.75,2.8) -- (5.55,2.8) node[midway, above] {\small $e = 18$ mm};
+    \draw[<->, thick] (6.2,-2.5) -- (6.2,2.5) node[midway, right] {\small $10$ cm};
+    
+    % Détecteur upstream
+    \fill[green!50, opacity=0.7] (3.45,-2) rectangle (3.55,2);
+    \draw[green!50!black, thick] (3.45,-2) rectangle (3.55,2);
+    \node[left, font=\scriptsize] at (3.4,0) {Up};
+    
+    % Détecteur downstream  
+    \fill[red!50, opacity=0.7] (5.75,-2) rectangle (5.85,2);
+    \draw[red!50!black, thick] (5.75,-2) rectangle (5.85,2);
+    \node[right, font=\scriptsize] at (5.9,0) {Down};
+    
+    % Annotations positions
+    \draw[dotted] (3.75,0) -- (3.75,-2.8);
+    \node[below, font=\tiny] at (3.75,-2.8) {3.75};
+    \draw[dotted] (4.65,0) -- (4.65,-2.8);
+    \node[below, font=\tiny] at (4.65,-2.8) {4.65};
+    \draw[dotted] (5.55,0) -- (5.55,-2.8);
+    \node[below, font=\tiny] at (5.55,-2.8) {5.55};
+    
+    % Gap annotations
+    \draw[<->, thick, gray] (3.55,-1.5) -- (3.75,-1.5) node[midway, below, font=\tiny] {2mm};
+    \draw[<->, thick, gray] (5.55,-1.5) -- (5.75,-1.5) node[midway, below, font=\tiny] {2mm};
+    
+\end{tikzpicture}
+\caption{Détail de la zone source-plaque avec les détecteurs plans (upstream/downstream).}
+\label{fig:detail_plaque}
+\end{figure}
+
+\section{Analyse du Cône d'Émission}
+
+\subsection{Angle Solide}
+
+Pour un cône de demi-angle $\theta_c = 60°$, l'angle solide est :
+\begin{equation}
+\Omega = 2\pi (1 - \cos\theta_c) = 2\pi (1 - \cos 60°) = 2\pi \times 0.5 = \pi \text{ sr}
+\end{equation}
+
+La fraction de l'angle solide total $4\pi$ est :
+\begin{equation}
+f_{\Omega} = \frac{\Omega}{4\pi} = \frac{\pi}{4\pi} = 0.25 = 25\%
+\end{equation}
+
+\subsection{Couverture du Détecteur}
+
+L'angle sous-tendu par le détecteur depuis la source est :
+\begin{equation}
+\theta_{\text{det}} = \arctan\left(\frac{R}{D}\right) = \arctan\left(\frac{2.0}{23.55}\right) = 4.85°
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=0.8, >=Stealth]
+    % Source
+    \fill[sourcecolor] (0,0) circle (0.2);
+    \node[left] at (-0.3,0) {Source};
+    
+    % Cône complet 60°
+    \fill[conecolor, opacity=0.2] (0,0) -- (10,10*0.577) -- (10,-10*0.577) -- cycle;
+    \draw[orange, thick] (0,0) -- (10.5,10.5*0.577);
+    \draw[orange, thick] (0,0) -- (10.5,-10.5*0.577);
+    
+    % Angle 60°
+    \draw[orange, thick] (1.5,0) arc (0:60:1.5);
+    \node[orange] at (2.5,1) {$60°$};
+    
+    % Sous-cône détecteur (4.85°)
+    \fill[watercolor, opacity=0.4] (0,0) -- (10,10*0.085) -- (10,-10*0.085) -- cycle;
+    \draw[blue, thick] (0,0) -- (10,10*0.085);
+    \draw[blue, thick] (0,0) -- (10,-10*0.085);
+    
+    % Détecteur
+    \fill[watercolor, opacity=0.7] (10,0) circle (0.85);
+    \draw[blue!70!black, thick] (10,0) circle (0.85);
+    
+    % Angle détecteur
+    \draw[blue, thick] (3,0) arc (0:4.85:3);
+    \node[blue, right] at (3.2,0.3) {\small $4.85°$};
+    
+    % Annotations
+    \draw[<->, thick] (0,-3) -- (10,-3) node[midway, below] {$D = 23.55$ cm};
+    
+    % Pourcentages
+    \node[anchor=west] at (11,2) {Cône $60°$ : $25\%$ de $4\pi$};
+    \node[anchor=west] at (11,0.5) {Détecteur : $\sim 0.18\%$ de $4\pi$};
+    \node[anchor=west] at (11,-1) {$\Rightarrow 0.72\%$ du cône};
+    
+\end{tikzpicture}
+\caption{Comparaison du cône d'émission ($60°$) et de l'angle sous-tendu par le détecteur ($4.85°$).}
+\label{fig:cone_detecteur}
+\end{figure}
+
+L'angle solide du détecteur vu depuis la source est :
+\begin{equation}
+\Omega_{\text{det}} = 2\pi \left(1 - \frac{D}{\sqrt{D^2 + R^2}}\right) = 2\pi \left(1 - \frac{23.55}{\sqrt{23.55^2 + 2^2}}\right) \approx 0.0226 \text{ sr}
+\end{equation}
+
+La fraction des gammas du cône atteignant le détecteur :
+\begin{equation}
+f_{\text{det/cône}} = \frac{\Omega_{\text{det}}}{\Omega} = \frac{0.0226}{\pi} \approx 0.72\%
+\end{equation}
+
+\section{Facteur de Correction Géométrique}
+
+\subsection{Distribution des Cordes}
+
+Lorsqu'un gamma traverse la sphère détecteur, la longueur de corde $L$ dépend de la distance $\rho$ à l'axe au point d'entrée :
+\begin{equation}
+L = 2\sqrt{R^2 - \rho^2} \quad \text{pour } \rho \leq R
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.5, >=Stealth]
+    % Sphère (cercle)
+    \draw[watercolor, fill=watercolor!30, thick] (0,0) circle (2);
+    
+    % Axe central
+    \draw[dashed, gray] (-3,0) -- (3,0);
+    \node[right] at (3,0) {Axe $z$};
+    
+    % Rayon
+    \draw[thick, ->] (0,0) -- (2,0) node[midway, below] {$R$};
+    
+    % Corde diamètre (rho = 0)
+    \draw[red, very thick] (-2,0) -- (2,0);
+    \node[red, below] at (0,-0.3) {$L = 2R$ (axe)};
+    
+    % Corde hors-axe (rho = 1.5)
+    \draw[orange, very thick] (-1.32,1.5) -- (1.32,1.5);
+    \draw[<->, thick] (0,0) -- (0,1.5) node[midway, right] {$\rho$};
+    \node[orange, above] at (0,1.7) {$L = 2\sqrt{R^2-\rho^2}$};
+    
+    % Centre
+    \fill[black] (0,0) circle (0.05);
+    
+    % Annotation
+    \draw[decorate, decoration={brace, amplitude=5pt}] (1.32,1.6) -- (-1.32,1.6);
+    
+\end{tikzpicture}
+\caption{Longueur de corde en fonction de la distance à l'axe $\rho$.}
+\label{fig:corde}
+\end{figure}
+
+\subsection{Calcul du Facteur $f_{\text{geom}}$}
+
+Pour une distribution uniforme de gammas dans le cône, la corde moyenne est calculée par intégration Monte Carlo :
+\begin{equation}
+\langle L \rangle = \frac{1}{N_{\text{hit}}} \sum_{i \in \text{hit}} 2\sqrt{R^2 - \rho_i^2}
+\end{equation}
+
+Résultats numériques (simulation Monte Carlo avec $10^6$ gammas) :
+
+\begin{table}[H]
+\centering
+\caption{Facteur de correction géométrique}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Cône $7°$} & \textbf{Cône $60°$} \\
+\midrule
+Gammas touchant le détecteur & $48\%$ & $0.72\%$ \\
+Corde moyenne $\langle L \rangle$ & \SI{2.67}{cm} & \SI{2.66}{cm} \\
+Diamètre $2R$ & \SI{4.0}{cm} & \SI{4.0}{cm} \\
+$f_{\text{geom}} = \langle L \rangle / 2R$ & $0.667$ & $0.666$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Observation importante :} Le facteur $f_{\text{geom}}$ est quasi-identique pour les deux configurations car il ne dépend que de l'angle sous-tendu par le détecteur ($\theta_{\text{det}} \approx 4.85°$), pas de l'angle du cône.
+
+\subsection{Application dans les Méthodes de Calcul}
+
+\begin{itemize}
+    \item \textbf{Méthode 1 (dépôt MC)} : Utilise le dépôt d'énergie stochastique $\Rightarrow$ pas de correction nécessaire
+    \item \textbf{Méthodes 1bis et 2} : Calculent la vraie longueur de corde pour chaque gamma $\Rightarrow$ déjà exactes
+\end{itemize}
+
+\section{Vue 3D de la Géométrie}
+
+\begin{figure}[H]
+\centering
+\tdplotsetmaincoords{70}{120}
+\begin{tikzpicture}[scale=0.25, tdplot_main_coords, >=Stealth]
+    
+    % Axes
+    \draw[->, thick] (0,0,0) -- (30,0,0) node[anchor=north east]{$z$};
+    \draw[->, thick] (0,0,0) -- (0,10,0) node[anchor=north west]{$y$};
+    \draw[->, thick] (0,0,0) -- (0,0,10) node[anchor=south]{$x$};
+    
+    % Source
+    \shade[ball color=sourcecolor] (2,0,0) circle (0.5);
+    \node[below] at (2,-1,0) {\small Source};
+    
+    % Cône (représentation simplifiée)
+    \draw[orange, thick, dashed] (2,0,0) -- (26,8,0);
+    \draw[orange, thick, dashed] (2,0,0) -- (26,-8,0);
+    \draw[orange, thick, dashed] (2,0,0) -- (26,0,8);
+    \draw[orange, thick, dashed] (2,0,0) -- (26,0,-8);
+    
+    % Plaque d'air (parallélépipède)
+    \draw[aircolor, fill=aircolor!50, thick] 
+        (3.75,-5,-5) -- (5.55,-5,-5) -- (5.55,5,-5) -- (3.75,5,-5) -- cycle;
+    \draw[aircolor, fill=aircolor!30, thick] 
+        (5.55,-5,-5) -- (5.55,-5,5) -- (5.55,5,5) -- (5.55,5,-5) -- cycle;
+    \draw[aircolor, fill=aircolor!40, thick] 
+        (3.75,5,-5) -- (5.55,5,-5) -- (5.55,5,5) -- (3.75,5,5) -- cycle;
+    \node at (4.65,0,6) {\small Air};
+    
+    % Détecteur eau (sphère)
+    \shade[ball color=watercolor!70] (25.55,0,0) circle (2);
+    \node[above] at (25.55,0,3) {\small Eau};
+    
+    % Distances
+    \draw[<->, thick, red] (2,0,-8) -- (25.55,0,-8) node[midway, below] {$D = 23.55$ cm};
+    
+\end{tikzpicture}
+\caption{Vue 3D de la configuration géométrique.}
+\label{fig:vue3d}
+\end{figure}
+
+\section{Résumé des Modifications}
+
+\begin{table}[H]
+\centering
+\caption{Comparaison ancienne/nouvelle géométrie}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Paramètre} & \textbf{Ancienne} & \textbf{Nouvelle} & \textbf{Ratio} \\
+\midrule
+Angle du cône & $7°$ & $60°$ & $\times 8.6$ \\
+Angle solide cône & $0.047$ sr & $\pi$ sr & $\times 67$ \\
+Fraction $4\pi$ & $0.37\%$ & $25\%$ & $\times 67$ \\
+\midrule
+Épaisseur plaque & \SI{5}{mm} & \SI{18}{mm} & $\times 3.6$ \\
+Position face arrière & \SI{4.25}{cm} & \SI{5.55}{cm} & -- \\
+\midrule
+Position détecteur $z_d$ & \SI{20}{cm} & \SI{25.55}{cm} & -- \\
+Distance source-détecteur & \SI{18}{cm} & \SI{23.55}{cm} & $\times 1.31$ \\
+Atténuation géométrique & $1$ & $(18/23.55)^2 = 0.58$ & $\times 0.58$ \\
+\midrule
+Gammas/cône vers détecteur & $48\%$ & $0.72\%$ & $\times 0.015$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Impact Attendu sur le Débit de Dose}
+
+Avec l'ancienne configuration : $\dot{D} \approx 339$ nGy/h
+
+Facteurs de modification :
+\begin{itemize}
+    \item Atténuation géométrique (distance accrue) : $\times 0.58$
+    \item Normalisation temporelle : inchangée (basée sur activité $4\pi$)
+\end{itemize}
+
+\textbf{Débit de dose attendu :} $\dot{D}_{\text{new}} \approx 339 \times 0.58 \approx 197$ nGy/h
+
+\textit{Note : Cette estimation ne prend pas en compte les effets de l'épaisseur accrue de la plaque d'air (absorption négligeable) ni les modifications potentielles du spectre énergétique.}
+
+\end{document}

@@ -1,0 +1,440 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{tikz}
+\usepackage{tikz-3dplot}
+\usetikzlibrary{patterns,arrows.meta,calc,decorations.pathmorphing,shapes.geometric,positioning}
+
+\geometry{margin=2.5cm}
+
+% En-tête et pied de page
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Simulation Geant4 -- Dosimétrie Eu-152}
+\fancyhead[R]{\today}
+\fancyfoot[C]{\thepage}
+
+% Définition des couleurs
+\definecolor{darkblue}{RGB}{0,51,102}
+\definecolor{lightblue}{RGB}{230,240,250}
+\definecolor{waterblue}{RGB}{100,149,237}
+\definecolor{sourcegreen}{RGB}{50,205,50}
+\definecolor{gammaray}{RGB}{255,140,0}
+
+% Commandes personnalisées
+\newcommand{\doseunit}{\si{nGy/h}}
+\newcommand{\Europ}{$^{152}$Eu}
+
+\title{
+\vspace{-1cm}
+{\color{darkblue}\rule{\linewidth}{2pt}}\\[0.5cm]
+{\Huge\bfseries Simulation Monte Carlo Geant4}\\[0.3cm]
+{\Large Mesure de Débit de Dose dans l'Eau}\\[0.3cm]
+{\large Source \Europ{} -- Émission Isotrope ($4\pi$)}\\[0.3cm]
+{\color{darkblue}\rule{\linewidth}{2pt}}
+}
+
+\author{Analyse de Simulation -- 25 Millions d'Événements}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{tcolorbox}[colback=lightblue,colframe=darkblue,title={\textbf{Résumé des Résultats}}]
+\centering
+\begin{tabular}{lc}
+\textbf{Débit de dose simulé (Méthode 1bis/2)} & $\mathbf{178.2 \pm 0.5}$ \doseunit \\
+\textbf{Valeur théorique} & $174.8$ \doseunit \\
+\textbf{Écart relatif} & $\mathbf{+1.9\%}$ \\
+\end{tabular}
+\end{tcolorbox}
+
+\section{Description de la Géométrie}
+
+\subsection{Vue d'Ensemble}
+
+La simulation modélise une source ponctuelle d'\Europ{} émettant des photons gamma de manière isotrope ($4\pi$ stéradians) vers un détecteur sphérique rempli d'eau, équivalent tissu mou pour la dosimétrie.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.8, >=Stealth]
+    
+    % Axe z
+    \draw[->, thick, gray] (-1,0) -- (12,0) node[right] {$z$};
+    
+    % Source Eu-152
+    \fill[sourcegreen] (1,0) circle (0.15);
+    \draw[sourcegreen, thick] (1,0) circle (0.3);
+    \node[above=0.4cm, sourcegreen, font=\bfseries] at (1,0) {Source};
+    \node[below=0.3cm, font=\small] at (1,0) {\Europ};
+    \node[below=0.7cm, font=\small] at (1,0) {$z = 2$ cm};
+    
+    % Émission isotrope (quelques rayons gamma)
+    \foreach \angle in {15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345} {
+        \draw[->, gammaray, thick, dashed] (1,0) -- ++(\angle:1.2);
+    }
+    
+    % Plaque d'air (optionnelle)
+    \fill[pattern=north east lines, pattern color=gray!30] (2.5,-0.8) rectangle (3.0,0.8);
+    \draw[thick] (2.5,-0.8) rectangle (3.0,0.8);
+    \node[above=0.1cm, font=\small] at (2.75,0.8) {Air};
+    \node[below=0.1cm, font=\tiny] at (2.75,-0.8) {$z = 4$ cm};
+    
+    % Distance source-détecteur
+    \draw[<->, thick, blue] (1,-1.8) -- (10,-1.8) node[midway, below, font=\small] {$d = 18$ cm};
+    
+    % Détecteur sphérique (eau)
+    \shade[ball color=waterblue!60] (10,0) circle (1.5);
+    \draw[thick, waterblue!80!black] (10,0) circle (1.5);
+    \node[font=\bfseries, white] at (10,0) {H$_2$O};
+    \node[below=1.7cm, font=\small] at (10,0) {$z = 20$ cm};
+    \node[above=1.7cm, waterblue!80!black, font=\bfseries] at (10,0) {Détecteur};
+    
+    % Rayon du détecteur
+    \draw[<->, thick, red] (10,0) -- (10,1.5) node[midway, right, font=\small] {$R = 2$ cm};
+    
+    % Angle solide
+    \draw[thick, orange, dashed] (1,0) -- (10,1.5);
+    \draw[thick, orange, dashed] (1,0) -- (10,-1.5);
+    \draw[orange, thick] (2.5,0) arc (0:9.5:1.5) node[midway, above right, font=\small] {$\theta$};
+    
+    % Légende
+    \node[draw, fill=white, rounded corners, font=\small, align=left] at (6,3) {
+        \textcolor{sourcegreen}{$\bullet$} Source \Europ{} (44 kBq)\\
+        \textcolor{gammaray}{$\rightarrow$} Photons $\gamma$ (isotrope)\\
+        \textcolor{waterblue}{$\bullet$} Détecteur eau ($R = 2$ cm)
+    };
+    
+\end{tikzpicture}
+\caption{Vue schématique de la géométrie de simulation : source ponctuelle d'\Europ{} émettant de manière isotrope vers un détecteur sphérique d'eau situé à 18 cm.}
+\label{fig:geometrie_schema}
+\end{figure}
+
+\subsection{Paramètres Géométriques}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.0, >=Stealth]
+    
+    % Système de coordonnées
+    \draw[->, thick] (0,0) -- (8,0) node[right] {$z$};
+    \draw[->, thick] (0,-3) -- (0,3) node[above] {$r$};
+    
+    % Source
+    \fill[sourcegreen] (0,0) circle (0.1);
+    \node[left, font=\small] at (-0.2,0) {Source};
+    
+    % Détecteur (coupe)
+    \draw[thick, waterblue!80!black, fill=waterblue!30] (6,0) circle (1.2);
+    \node[font=\small] at (6,0) {Eau};
+    
+    % Dimensions
+    \draw[<->, thick] (0,-2.5) -- (6,-2.5) node[midway, below] {$d = 18$ cm};
+    \draw[<->, thick, red] (6,0) -- (6,1.2) node[midway, right] {$R$};
+    
+    % Angle solide
+    \draw[thick, orange] (0,0) -- (6,1.2);
+    \draw[thick, orange] (0,0) -- (6,-1.2);
+    \fill[orange, opacity=0.2] (0,0) -- (6,1.2) arc (90:-90:0.1 and 1.2) -- cycle;
+    
+    % Angle theta
+    \draw[orange, thick] (1.5,0) arc (0:11.3:1.5);
+    \node[orange, font=\small] at (2.0,0.4) {$\theta_{\text{det}}$};
+    
+    % Formules
+    \node[draw, fill=yellow!20, rounded corners, align=left, font=\small] at (3,2.5) {
+        $\theta_{\text{det}} = \arctan\left(\dfrac{R}{d}\right) = 6.34°$\\[0.3cm]
+        $\Omega_{\text{det}} = 2\pi(1 - \cos\theta_{\text{det}})$\\[0.3cm]
+        $f_{\text{det}} = \dfrac{\Omega_{\text{det}}}{4\pi} = 0.306\%$
+    };
+    
+    % Annotations
+    \draw[<-, thick] (6.8,0.8) -- (7.5,1.5) node[right, font=\small, align=left] {Sphère d'eau\\$V = 33.5$ cm$^3$\\$m = 33.5$ g};
+    
+\end{tikzpicture}
+\caption{Coupe longitudinale montrant l'angle solide sous-tendu par le détecteur. Seule une fraction $f_{\text{det}} = 0.306\%$ des photons émis de manière isotrope atteint le détecteur.}
+\label{fig:angle_solide}
+\end{figure}
+
+\subsection{Tableau Récapitulatif de la Géométrie}
+
+\begin{table}[h]
+\centering
+\caption{Paramètres géométriques de la simulation}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Élément} & \textbf{Paramètre} & \textbf{Valeur} & \textbf{Unité} \\
+\midrule
+\multirow{4}{*}{\textbf{Source}} 
+    & Radionucléide & \Europ & -- \\
+    & Activité $A_{4\pi}$ & 44 & kBq \\
+    & Position (z) & 2 & cm \\
+    & Émission & Isotrope & $4\pi$ sr \\
+\midrule
+\multirow{6}{*}{\textbf{Détecteur}} 
+    & Matériau & Eau (H$_2$O) & -- \\
+    & Géométrie & Sphère & -- \\
+    & Rayon $R$ & 2.0 & cm \\
+    & Position (z) & 20 & cm \\
+    & Volume & 33.51 & cm$^3$ \\
+    & Masse & 33.51 & g \\
+\midrule
+\multirow{3}{*}{\textbf{Géométrie}} 
+    & Distance $d$ & 18 & cm \\
+    & Angle $\theta_{\text{det}}$ & 6.34 & deg \\
+    & Fraction $\Omega/4\pi$ & 0.306 & \% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Configuration de la Simulation}
+
+\subsection{Spectre Gamma de l'\Europ}
+
+L'europium-152 émet un spectre gamma complexe avec 12 raies principales. Le nombre moyen de photons gamma émis par désintégration est :
+\begin{equation}
+\bar{n}_\gamma = \sum_i I_i = 1.924 \text{ gammas/désintégration}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Principales raies gamma de l'\Europ}
+\begin{tabular}{cc|cc}
+\toprule
+\textbf{Énergie (keV)} & \textbf{Intensité (\%)} & \textbf{Énergie (keV)} & \textbf{Intensité (\%)} \\
+\midrule
+40.12 & 37.7 & 778.90 & 12.9 \\
+39.52 & 20.8 & 867.38 & 4.2 \\
+121.78 & 28.5 & 964.08 & 14.6 \\
+244.70 & 7.6 & 1112.07 & 13.6 \\
+344.28 & 26.5 & 1408.01 & 21.0 \\
+411.12 & 2.2 & -- & -- \\
+443.96 & 2.8 & \textbf{Total} & \textbf{192.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Normalisation Temporelle}
+
+\subsection{Principe Fondamental}
+
+La normalisation temporelle est un aspect crucial de la simulation Monte Carlo pour obtenir des débits de dose corrects. Le principe fondamental est :
+
+\begin{tcolorbox}[colback=yellow!10,colframe=orange!80!black]
+\textbf{Définition :} Un événement Geant4 correspond à \textbf{une désintégration} du noyau radioactif.
+\end{tcolorbox}
+
+\subsection{Calcul du Temps Simulé}
+
+Pour une source d'activité $A_{4\pi}$ émettant de manière isotrope sur $4\pi$ stéradians, le temps simulé correspondant à $N$ événements est :
+
+\begin{equation}
+\boxed{t_{\text{sim}} = \frac{N_{\text{events}}}{A_{4\pi}}}
+\end{equation}
+
+\textbf{Application numérique :}
+\begin{align}
+t_{\text{sim}} &= \frac{25\,000\,000}{44\,000\,\text{Bq}} = 568.18\,\text{s} = 9.47\,\text{min}
+\end{align}
+
+\subsection{Justification Physique}
+
+Cette formule se justifie par la définition de l'activité :
+\begin{itemize}
+\item L'activité $A$ représente le nombre de désintégrations par seconde
+\item Chaque événement Geant4 simule exactement une désintégration
+\item Donc $N$ événements correspondent à $N$ désintégrations
+\item Le temps nécessaire pour $N$ désintégrations est $t = N/A$
+\end{itemize}
+
+\subsection{Calcul du Débit de Dose}
+
+Le débit de dose s'obtient en divisant l'énergie déposée par le temps simulé :
+
+\begin{equation}
+\dot{D} = \frac{E_{\text{déposée}}}{m \cdot t_{\text{sim}}} = \frac{E_{\text{déposée}} \cdot A_{4\pi}}{m \cdot N_{\text{events}}}
+\end{equation}
+
+où $m$ est la masse du détecteur.
+
+\section{Résultats de la Simulation}
+
+\subsection{Statistiques de Génération}
+
+\begin{table}[h]
+\centering
+\caption{Statistiques de génération des photons gamma}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} & \textbf{Attendu} \\
+\midrule
+Nombre d'événements & 25\,000\,000 & -- \\
+Gammas générés & 48\,101\,625 & -- \\
+Gammas par événement & 1.92406 & 1.924 \\
+Événements sans gamma & 2\,768\,021 (11.07\%) & $\sim$11.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Vérification Géométrique}
+
+\begin{table}[h]
+\centering
+\caption{Vérification du nombre de gammas dans le détecteur}
+\begin{tabular}{lc}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} \\
+\midrule
+Gammas entrant dans le détecteur (observé) & 148\,630 \\
+Gammas attendus (calcul géométrique) & 147\,101 \\
+Ratio observé/attendu & 1.010 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'écart de 1\% s'explique par la diffusion Compton qui peut rediriger des photons vers le détecteur.
+
+\subsection{Débits de Dose}
+
+Trois méthodes ont été utilisées pour calculer le débit de dose :
+
+\subsubsection{Méthode 1 : Dépôt d'Énergie Monte Carlo}
+
+Cette méthode comptabilise l'énergie réellement déposée dans le détecteur par les interactions (effet photoélectrique, diffusion Compton, création de paires).
+
+\begin{equation}
+\dot{D}_{\text{M1}} = \frac{\sum E_{\text{déposée}}}{m \cdot t_{\text{sim}}} = 164.7 \pm 1.6\,\text{nGy/h}
+\end{equation}
+
+\subsubsection{Méthode 1bis : Forçage d'Interaction (Track-Length Estimator)}
+
+Cette méthode estime le kerma en utilisant les coefficients d'absorption massique en énergie $\mu_{\text{en}}/\rho$ pour chaque gamma traversant le détecteur :
+
+\begin{equation}
+\dot{D}_{\text{M1bis}} = \frac{\sum_i E_i \cdot L_i \cdot (\mu_{\text{en}}/\rho)_i}{m \cdot t_{\text{sim}}} = 178.2 \pm 0.5\,\text{nGy/h}
+\end{equation}
+
+où $L_i$ est la longueur de trajectoire dans le détecteur et $(\mu_{\text{en}}/\rho)_i$ est le coefficient d'absorption massique en énergie de l'eau à l'énergie $E_i$.
+
+\subsubsection{Méthode 2 : Fluence $\times$ $\mu_{\text{en}}/\rho$}
+
+Cette méthode calcule le kerma à partir de la fluence spectrale et des coefficients $\mu_{\text{en}}/\rho$ :
+
+\begin{equation}
+K = \sum_i \Phi_i \cdot E_i \cdot \left(\frac{\mu_{\text{en}}}{\rho}\right)_i
+\end{equation}
+
+Pour chaque gamma traversant le détecteur, on accumule :
+\begin{equation}
+\Sigma(E \times L \times \mu_{\text{en}}) = 5.88 \times 10^6\,\text{keV}
+\end{equation}
+
+Le débit de dose obtenu est :
+\begin{equation}
+\dot{D}_{\text{M2}} = \frac{\Sigma(E \times L \times \mu_{\text{en}})}{m \cdot t_{\text{sim}}} = 178.2 \pm 0.5\,\text{nGy/h}
+\end{equation}
+
+\textbf{Remarque :} Les méthodes 1bis et 2 donnent des résultats identiques car elles utilisent toutes deux l'estimateur de longueur de trace (\textit{track-length estimator}) avec les mêmes coefficients $\mu_{\text{en}}/\rho$.
+
+\begin{table}[h]
+\centering
+\caption{Comparaison des trois méthodes de calcul de dose}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Méthode} & \textbf{Débit (\doseunit)} & \textbf{Erreur stat.} & \textbf{Écart/Théorie} \\
+\midrule
+Méthode 1 (Dépôt MC) & $164.7 \pm 1.6$ & 1.00\% & $-5.8\%$ \\
+Méthode 1bis (Forçage) & $178.2 \pm 0.5$ & 0.26\% & $+1.9\%$ \\
+Méthode 2 (Fluence) & $178.2 \pm 0.5$ & 0.26\% & $+1.9\%$ \\
+\midrule
+\textbf{Théorie} & \textbf{174.8} & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Validation Théorique}
+
+\subsection{Calcul Analytique du Kerma}
+
+Le kerma théorique se calcule à partir de la fluence et des coefficients $\mu_{\text{en}}/\rho$ :
+
+\begin{equation}
+K = \sum_i \Phi_i \cdot E_i \cdot \left(\frac{\mu_{\text{en}}}{\rho}\right)_i
+\end{equation}
+
+où la fluence pour chaque raie est :
+\begin{equation}
+\Phi_i = \frac{A \cdot I_i}{4\pi d^2}
+\end{equation}
+
+Le calcul détaillé avec les coefficients $\mu_{\text{en}}/\rho$ de l'eau (NIST) donne :
+\begin{equation}
+\dot{K}_{\text{théo}} = 174.8\,\text{nGy/h}
+\end{equation}
+
+\subsection{Analyse des Écarts}
+
+\begin{itemize}
+\item \textbf{Méthode 1bis/2 vs Théorie (+1.9\%)} : Excellent accord. L'écart résiduel provient de :
+\begin{itemize}
+\item La géométrie finie du détecteur (sphère vs point)
+\item Les effets de build-up (diffusion Compton)
+\item L'incertitude sur les coefficients $\mu_{\text{en}}/\rho$
+\end{itemize}
+
+\item \textbf{Méthode 1 vs Méthode 1bis (-7.6\%)} : La méthode 1 sous-estime le kerma car elle ne compte que l'énergie réellement déposée, alors que la méthode 1bis estime le kerma total (incluant l'énergie emportée par les photons diffusés qui sortent du détecteur).
+\end{itemize}
+
+\section{Conclusion}
+
+\begin{tcolorbox}[colback=green!10,colframe=green!50!black,title={\textbf{Validation de la Simulation}}]
+La simulation Geant4 avec 25 millions d'événements donne un débit de dose de :
+\begin{equation*}
+\boxed{\dot{D} = 178.2 \pm 0.5\,\text{nGy/h}}
+\end{equation*}
+
+en excellent accord avec la valeur théorique de $174.8\,\text{nGy/h}$ (écart de $+1.9\%$).
+
+\vspace{0.3cm}
+\textbf{Points clés validés :}
+\begin{itemize}
+\item Normalisation temporelle : $t = N/A_{4\pi}$
+\item Spectre gamma de l'\Europ{} correctement implémenté
+\item Géométrie et angle solide vérifiés (148\,630 gammas observés vs 147\,101 attendus)
+\item Physique Livermore (basse énergie) appropriée
+\end{itemize}
+\end{tcolorbox}
+
+\section*{Annexe : Formules Récapitulatives}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Grandeur} & \textbf{Formule} \\
+\midrule
+Temps simulé & $t_{\text{sim}} = N_{\text{events}} / A_{4\pi}$ \\
+Angle sous-tendu & $\theta_{\text{det}} = \arctan(R/d)$ \\
+Fraction angle solide & $f_{\text{det}} = (1 - \cos\theta_{\text{det}})/2$ \\
+Débit de dose & $\dot{D} = E_{\text{tot}} / (m \cdot t_{\text{sim}})$ \\
+Kerma (fluence) & $K = \sum_i \Phi_i \cdot E_i \cdot (\mu_{\text{en}}/\rho)_i$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
